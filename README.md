@@ -1,61 +1,63 @@
 # FinAlly — AI Trading Workstation
 
-A visually stunning AI-powered trading workstation that streams live market data, simulates portfolio trading, and integrates an LLM chat assistant that can analyze positions and execute trades via natural language.
-
-Built entirely by coding agents as a capstone project for an agentic AI coding course.
+An AI-powered trading terminal: live streaming prices, a simulated $10k portfolio, and an LLM chat assistant that can analyze your holdings and place trades for you. Built entirely by coding agents as the capstone of an agentic AI coding course.
 
 ## Features
 
-- **Live price streaming** via SSE with green/red flash animations
-- **Simulated portfolio** — $10k virtual cash, market orders, instant fills
-- **Portfolio visualizations** — heatmap (treemap), P&L chart, positions table
-- **AI chat assistant** — analyzes holdings, suggests and auto-executes trades
-- **Watchlist management** — track tickers manually or via AI
-- **Dark terminal aesthetic** — Bloomberg-inspired, data-dense layout
+- Live prices over SSE, with green/red flash animations and sparklines
+- Market orders with instant fills, fractional shares, no fees
+- Portfolio heatmap, 24h P&L chart, positions table and trade history
+- AI chat (LiteLLM → OpenRouter, Cerebras inference) that runs trades and edits the watchlist
+- Dark, data-dense terminal look
 
-## Architecture
+## Stack
 
-Single Docker container serving everything on port 8000:
+One Docker container on port 8000:
 
-- **Frontend**: Next.js (static export) with TypeScript and Tailwind CSS
-- **Backend**: FastAPI (Python/uv) with SSE streaming
-- **Database**: SQLite with lazy initialization
-- **AI**: LiteLLM → OpenRouter (Cerebras inference) with structured outputs
-- **Market data**: Built-in GBM simulator (default) or Massive API (optional)
+- **Frontend**: Next.js + TypeScript + Tailwind (static export)
+- **Backend**: FastAPI (Python, managed with `uv`)
+- **Database**: SQLite at `db/finally.db`, created and seeded on startup
+- **Market data**: built-in GBM simulator by default, or the Massive (Polygon.io) API
 
 ## Quick Start
 
 ```bash
-# Clone and configure
-cp .env.example .env
-# Add your OPENROUTER_API_KEY to .env
+cp .env.example .env          # add OPENROUTER_API_KEY for chat
+./scripts/start_mac.sh        # or scripts/start_windows.ps1
+# open http://localhost:8000
+```
 
-# Run with Docker
+Or run it by hand:
+
+```bash
 docker build -t finally .
 docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally
-
-# Open http://localhost:8000
 ```
 
 ## Environment Variables
 
-| Variable | Required | Description |
+| Variable | Required | Purpose |
 |---|---|---|
-| `OPENROUTER_API_KEY` | Yes | OpenRouter API key for AI chat |
-| `MASSIVE_API_KEY` | No | Massive (Polygon.io) key for real market data; omit to use simulator |
-| `LLM_MOCK` | No | Set `true` for deterministic mock LLM responses (testing) |
+| `OPENROUTER_API_KEY` | For chat | Enables the AI assistant; the rest of the app works without it |
+| `MASSIVE_API_KEY` | No | Real market data; leave empty to use the simulator |
+| `LLM_MOCK` | No | `true` returns deterministic mock chat replies (for tests) |
 
-## Project Structure
+## Project Layout
 
 ```
-finally/
-├── frontend/    # Next.js static export
-├── backend/     # FastAPI uv project
-├── planning/    # Project documentation and agent contracts
-├── test/        # Playwright E2E tests
-├── db/          # SQLite volume mount (runtime)
-└── scripts/     # Start/stop helpers
+backend/    FastAPI app, market data, database, LLM integration
+frontend/   Next.js app
+planning/   Specification (PLAN.md) and agent docs
+test/       Playwright end-to-end tests
+scripts/    Start/stop scripts
+db/         SQLite volume mount (runtime)
 ```
+
+## Status
+
+The market data component is done (see `planning/MARKET_DATA_SUMMARY.md`). The rest of the platform is being built to the spec in [`planning/PLAN.md`](planning/PLAN.md).
+
+Backend tests: `cd backend && uv sync --dev && uv run pytest`
 
 ## License
 
