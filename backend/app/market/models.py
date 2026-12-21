@@ -14,6 +14,7 @@ class PriceUpdate:
     price: float
     previous_price: float
     timestamp: float = field(default_factory=time.time)  # Unix seconds
+    open_price: float | None = None  # Daily-change baseline (seed price / previous close)
 
     @property
     def change(self) -> float:
@@ -26,6 +27,20 @@ class PriceUpdate:
         if self.previous_price == 0:
             return 0.0
         return round((self.price - self.previous_price) / self.previous_price * 100, 4)
+
+    @property
+    def day_change(self) -> float:
+        """Absolute change relative to open_price (0 if no baseline)."""
+        if self.open_price is None:
+            return 0.0
+        return round(self.price - self.open_price, 4)
+
+    @property
+    def day_change_percent(self) -> float:
+        """Percentage change relative to open_price (0 if no baseline)."""
+        if not self.open_price:
+            return 0.0
+        return round((self.price - self.open_price) / self.open_price * 100, 4)
 
     @property
     def direction(self) -> str:
@@ -42,8 +57,11 @@ class PriceUpdate:
             "ticker": self.ticker,
             "price": self.price,
             "previous_price": self.previous_price,
+            "open_price": self.open_price,
             "timestamp": self.timestamp,
             "change": self.change,
             "change_percent": self.change_percent,
+            "day_change": self.day_change,
+            "day_change_percent": self.day_change_percent,
             "direction": self.direction,
         }

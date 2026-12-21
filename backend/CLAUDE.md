@@ -17,10 +17,10 @@ from app.market import PriceCache, PriceUpdate, MarketDataSource, create_market_
 
 ### Core Types
 
-- **`PriceUpdate`** — Immutable dataclass: `ticker`, `price`, `previous_price`, `timestamp`, plus properties `change`, `change_percent`, `direction` ("up"/"down"/"flat"), and `to_dict()` for JSON serialization.
+- **`PriceUpdate`** — Immutable dataclass: `ticker`, `price`, `previous_price`, `timestamp`, `open_price` (daily baseline), plus properties `change`, `change_percent`, `day_change`, `day_change_percent`, `direction` ("up"/"down"/"flat"), and `to_dict()` for JSON serialization.
 
 - **`PriceCache`** — Thread-safe in-memory store. Key methods:
-  - `update(ticker, price, timestamp=None) -> PriceUpdate`
+  - `update(ticker, price, timestamp=None, open_price=None) -> PriceUpdate` (open_price sticky once set)
   - `get(ticker) -> PriceUpdate | None`
   - `get_price(ticker) -> float | None`
   - `get_all() -> dict[str, PriceUpdate]`
@@ -57,3 +57,5 @@ uv run --extra dev ruff check app/ tests/ # Lint
 ```bash
 uv run market_data_demo.py   # Live terminal dashboard with simulated prices
 ```
+
+- `add_ticker()` raises `UnknownTickerError` ("Unknown ticker: X") for invalid tickers and guarantees a cached price on return; `await is_known_ticker(t)` checks validity (simulator: ~50-ticker seed universe; Massive: single-ticker snapshot fetch).

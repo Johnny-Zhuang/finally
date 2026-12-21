@@ -10,16 +10,18 @@ import random
 import numpy as np
 
 from .cache import PriceCache
-from .interface import MarketDataSource
+from .interface import MarketDataSource, UnknownTickerError
 from .seed_prices import (
     CORRELATION_GROUPS,
     CROSS_GROUP_CORR,
     DEFAULT_PARAMS,
     INTRA_FINANCE_CORR,
+    INTRA_OTHER_CORR,
     INTRA_TECH_CORR,
     SEED_PRICES,
     TICKER_PARAMS,
     TSLA_CORR,
+    is_known_ticker,
 )
 
 logger = logging.getLogger(__name__)
@@ -193,6 +195,10 @@ class GBMSimulator:
             return INTRA_TECH_CORR
         if t1 in finance and t2 in finance:
             return INTRA_FINANCE_CORR
+        for group in ("consumer", "healthcare", "energy"):
+            members = CORRELATION_GROUPS[group]
+            if t1 in members and t2 in members:
+                return INTRA_OTHER_CORR
 
         return CROSS_GROUP_CORR
 
@@ -225,7 +231,9 @@ class SimulatorDataSource(MarketDataSource):
         for ticker in tickers:
             price = self._sim.get_price(ticker)
             if price is not None:
-                self._cache.update(ticker=ticker, price=price)
+                self._cache.update(
+                    ticker=ticker, price=price, open_price=SEED_PRICES.get(ticker, price)
+                )
         self._task = asyncio.create_task(self._run_loop(), name="simulator-loop")
         logger.info("Simulator started with %d tickers", len(tickers))
 
@@ -239,16 +247,23 @@ class SimulatorDataSource(MarketDataSource):
         self._task = None
         logger.info("Simulator stopped")
 
+    async def is_known_ticker(self, ticker: str) -> bool:
+        return is_known_ticker(ticker)
+
     async def add_ticker(self, ticker: str) -> None:
+        ticker = ticker.upper().strip()
+        if not is_known_ticker(ticker):
+            raise UnknownTickerError(ticker)
         if self._sim:
             self._sim.add_ticker(ticker)
             # Seed cache immediately so the ticker has a price right away
             price = self._sim.get_price(ticker)
-            if price is not None:
-                self._cache.update(ticker=ticker, price=price)
+            if price is not None and ticker not in self._cache:
+                self._cache.update(ticker=ticker, price=price, open_price=SEED_PRICES[ticker])
             logger.info("Simulator: added ticker %s", ticker)
 
     async def remove_ticker(self, ticker: str) -> None:
+        ticker = ticker.upper().strip()
         if self._sim:
             self._sim.remove_ticker(ticker)
         self._cache.remove(ticker)
