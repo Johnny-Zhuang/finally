@@ -75,3 +75,21 @@ class TestPriceUpdate:
 
         with pytest.raises(AttributeError):
             update.price = 200.00  # Should raise error
+
+
+class TestDayChange:
+    def test_day_change(self):
+        u = PriceUpdate("AAPL", 191.23, 191.10, timestamp=1.0, open_price=190.00)
+        assert u.day_change == 1.23
+        assert u.day_change_percent == 0.6474
+
+    def test_day_change_without_baseline(self):
+        u = PriceUpdate("AAPL", 191.23, 191.10, timestamp=1.0)
+        assert u.day_change == 0.0
+        assert u.day_change_percent == 0.0
+
+    def test_to_dict_includes_day_fields(self):
+        d = PriceUpdate("AAPL", 191.23, 191.10, timestamp=1.0, open_price=190.00).to_dict()
+        assert d["open_price"] == 190.00
+        assert d["day_change"] == 1.23
+        assert d["day_change_percent"] == 0.6474

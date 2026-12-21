@@ -199,3 +199,73 @@ class TestMassiveDataSource:
         assert cache.get_price("AAPL") == 190.50
 
         await source.stop()
+
+
+def _snap(ticker, price, prev_close, ts=1707580800000):
+    snap = _make_snapshot(ticker, price, ts)
+    snap.prev_day = MagicMock()
+    snap.prev_day.close = prev_close
+    return snap
+
+
+@pytest.mark.asyncio
+class TestMassiveValidation:
+    async def test_poll_sets_open_price_from_prev_close(self):
+        cache = PriceCache()
+        source = MassiveDataSource(api_key="k", price_cache=cache)
+        source._tickers = ["AAPL"]
+        source._client = MagicMock()
+        with patch.object(source, "_fetch_snapshots", return_value=[_snap("AAPL", 191.0, 190.0)]):
+            await source._poll_once()
+        u = cache.get("AAPL")
+        assert u.open_price == 190.0
+        assert u.day_change == 1.0
+
+    async def test_add_ticker_fetches_immediately(self):
+        cache = PriceCache()
+        source = MassiveDataSource(api_key="k", price_cache=cache)
+        source._client = MagicMock()
+        with patch.object(source, "_fetch_single", return_value=_snap("PYPL", 65.0, 64.0)):
+            await source.add_ticker("pypl")
+        assert "PYPL" in source.get_tickers()
+        assert cache.get_price("PYPL") == 65.0
+        assert cache.get("PYPL").open_price == 64.0
+
+    async def test_add_ticker_rejects_invalid(self):
+        from app.market import UnknownTickerError
+
+        cache = PriceCache()
+        source = MassiveDataSource(api_key="k", price_cache=cache)
+        source._client = MagicMock()
+        with patch.object(source, "_fetch_single", side_effect=Exception("404 not found")):
+            with pytest.raises(UnknownTickerError, match="Unknown ticker: XYZQ"):
+                await source.add_ticker("XYZQ")
+        assert "XYZQ" not in source.get_tickers()
+        assert cache.get("XYZQ") is None
+
+    async def test_add_ticker_rejects_zero_price(self):
+        from app.market import UnknownTickerError
+
+        cache = PriceCache()
+        source = MassiveDataSource(api_key="k", price_cache=cache)
+        source._client = MagicMock()
+        with patch.object(source, "_fetch_single", return_value=_snap("ZZZ", 0, 0)):
+            with pytest.raises(UnknownTickerError):
+                await source.add_ticker("ZZZ")
+
+    async def test_add_existing_ticker_is_noop(self):
+        source = MassiveDataSource(api_key="k", price_cache=PriceCache())
+        source._client = MagicMock()
+        source._tickers = ["AAPL"]
+        with patch.object(source, "_fetch_single") as m:
+            await source.add_ticker("AAPL")
+        m.assert_not_called()
+
+    async def test_is_known_ticker(self):
+        source = MassiveDataSource(api_key="k", price_cache=PriceCache())
+        assert not await source.is_known_ticker("AAPL")  # no client yet
+        source._client = MagicMock()
+        with patch.object(source, "_fetch_single", return_value=_snap("AAPL", 190.0, 189.0)):
+            assert await source.is_known_ticker("aapl")
+        with patch.object(source, "_fetch_single", side_effect=Exception("nope")):
+            assert not await source.is_known_ticker("XYZQ")

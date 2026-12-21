@@ -101,3 +101,21 @@ class TestPriceCache:
         cache = PriceCache()
         update = cache.update("AAPL", 190.12345)
         assert update.price == 190.12
+
+
+class TestOpenPrice:
+    def test_first_update_defaults_open_to_price(self):
+        cache = PriceCache()
+        assert cache.update("AAPL", 190.00).open_price == 190.00
+
+    def test_open_price_preserved_across_updates(self):
+        cache = PriceCache()
+        cache.update("AAPL", 190.00, open_price=188.00)
+        u = cache.update("AAPL", 191.00)
+        assert u.open_price == 188.00
+        assert u.day_change == 3.0
+
+    def test_open_price_can_be_reset(self):
+        cache = PriceCache()
+        cache.update("AAPL", 190.00, open_price=188.00)
+        assert cache.update("AAPL", 191.00, open_price=190.00).open_price == 190.00

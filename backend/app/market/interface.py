@@ -5,6 +5,14 @@ from __future__ import annotations
 from abc import ABC, abstractmethod
 
 
+class UnknownTickerError(ValueError):
+    """Raised when a ticker is not in the known universe / has no valid price."""
+
+    def __init__(self, ticker: str) -> None:
+        super().__init__(f"Unknown ticker: {ticker}")
+        self.ticker = ticker
+
+
 class MarketDataSource(ABC):
     """Contract for market data providers.
 
@@ -42,7 +50,15 @@ class MarketDataSource(ABC):
     async def add_ticker(self, ticker: str) -> None:
         """Add a ticker to the active set. No-op if already present.
 
-        The next update cycle will include this ticker.
+        The ticker must have a price in the cache when this returns.
+        Raises UnknownTickerError if the ticker is not known/valid.
+        """
+
+    @abstractmethod
+    async def is_known_ticker(self, ticker: str) -> bool:
+        """Whether the ticker is valid for this source.
+
+        Simulator: membership in the seed universe. Massive: a live snapshot fetch.
         """
 
     @abstractmethod

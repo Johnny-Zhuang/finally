@@ -44,7 +44,7 @@ MarketDataSource (ABC)
 
 ## Test Suite
 
-**73 tests, all passing.** 6 test modules in `backend/tests/market/`.
+**94 tests, all passing.** 6 test modules in `backend/tests/market/`.
 
 | Module | Tests | Coverage |
 |--------|-------|----------|
@@ -102,3 +102,10 @@ await source.remove_ticker("GOOGL")
 # Shutdown
 await source.stop()
 ```
+
+## PLAN §6 Required Changes (done)
+
+- Universe expanded to ~48 large caps with params and correlation groups; `is_known_ticker`
+- `open_price`, `day_change`, `day_change_percent` on `PriceUpdate`/cache/SSE
+- Massive `add_ticker` fetches a snapshot immediately, rejects invalid tickers (`UnknownTickerError`)
+- Massive polling sets `open_price` from `prev_day.close`
