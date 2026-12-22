@@ -5,10 +5,10 @@
     ]
   },
   "enabledPlugins": {
-    "frontend-design@claude-plugins-official": true,
-    "context7@claude-plugins-official": true,
     "playwright@claude-plugins-official": true,
-    "independent-reviewer@johnny-tools": true
+    "independent-reviewer@johnny-tools": true,
+    "context7@anthropic-plugin-directory": true,
+    "playwright@anthropic-plugin-directory": true
   },
   "autoMode": {
     "allow": [

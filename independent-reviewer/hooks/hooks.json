@@ -1,0 +1,14 @@
+{
+    "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "codex exec --sandbox workspace-write \"Please review all changes since the last commit and write your feedback to planning/REVIEW.md. For technical findings add up to 2 lines explanation for non-technical product managers.\""
+          }
+        ]
+      }
+        ] 
+  }
+}

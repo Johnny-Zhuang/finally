@@ -1,0 +1,14 @@
+{
+  "name": "johnny-tools",
+  "description": "Local plugins for the FinAlly project",
+  "owner": {
+    "name": "Johnny"
+  },
+  "plugins": [
+    {
+      "name": "independent-reviewer",
+      "source": "./independent-reviewer",
+      "description": "Carry out an independent review of all changes since last commit"
+    }
+  ]
+}
