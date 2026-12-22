@@ -1,0 +1,256 @@
+@import "tailwindcss";
+
+/*
+ * Color rule: green and red only ever mean market direction. Yellow marks the
+ * current selection and the brand, blue is interactive, purple submits.
+ */
+@theme {
+  --font-sans: "Archivo Variable", "Helvetica Neue", Arial, sans-serif;
+
+  --color-canvas: #0d1117;
+  --color-panel: #111820;
+  --color-raised: #19222d;
+  --color-line: #26313d;
+  --color-edge: #3a4858;
+  --color-ink: #e8edf3;
+  --color-soft: #a9b5c2;
+  --color-mute: #8190a0;
+
+  --color-brand: #ecad0a;
+  --color-action: #209dd7;
+  --color-submit: #753991;
+  --color-submit-hover: #8a48a9;
+
+  --color-up: #34c795;
+  --color-down: #ff6f73;
+  --color-up-fill: #14805b;
+  --color-down-fill: #b8353f;
+  --color-flat: #2b3643;
+
+  --breakpoint-desk: 1180px;
+}
+
+@layer base {
+  html {
+    background: var(--color-canvas);
+    scrollbar-color: var(--color-edge) transparent;
+    scrollbar-width: thin;
+  }
+
+  body {
+    color: var(--color-ink);
+    font-size: 13px;
+    line-height: 1.4;
+    font-stretch: 88%;
+    font-variant-numeric: tabular-nums;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-action);
+    outline-offset: -1px;
+  }
+}
+
+/*
+ * One grid for the whole workspace; the 1px gaps show the line color through.
+ * Container queries, because the chat panel changes the width that is left.
+ */
+.workspace-frame {
+  container-type: inline-size;
+}
+
+.workspace {
+  display: grid;
+  gap: 1px;
+  background: var(--color-line);
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: "watch" "chart" "ticket" "heat" "pnl" "positions" "trades";
+  grid-auto-rows: minmax(220px, auto);
+}
+
+.workspace > .area-chart {
+  min-height: 340px;
+}
+
+/* Tablet */
+@container (min-width: 640px) {
+  .workspace {
+    grid-template-columns: 296px minmax(0, 1fr);
+    grid-template-rows: 356px 240px 240px;
+    grid-template-areas:
+      "watch chart"
+      "watch pnl"
+      "ticket heat"
+      "positions positions"
+      "trades trades";
+  }
+}
+
+/* Laptop, or a wide screen with little room beside the chat */
+@container (min-width: 900px) {
+  .workspace {
+    grid-template-columns: 304px minmax(0, 1.25fr) minmax(0, 1fr);
+    grid-template-areas:
+      "watch chart chart"
+      "watch heat pnl"
+      "ticket positions positions"
+      "trades trades trades";
+  }
+}
+
+/* Everything on one screen */
+@container (min-width: 1130px) {
+  .workspace {
+    height: 100%;
+    min-height: 780px;
+    grid-template-rows: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      "watch chart chart"
+      "watch heat pnl"
+      "ticket positions trades";
+  }
+}
+
+.area-watch { grid-area: watch; }
+.area-chart { grid-area: chart; }
+.area-ticket { grid-area: ticket; }
+.area-heat { grid-area: heat; }
+.area-pnl { grid-area: pnl; }
+.area-positions { grid-area: positions; }
+.area-trades { grid-area: trades; }
+
+/* Wide figures for the numbers that lead a panel. */
+.figure-wide {
+  font-stretch: 112%;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.field {
+  height: 34px;
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--color-edge);
+  border-radius: 3px;
+  background: var(--color-canvas);
+  padding-inline: 10px;
+  color: var(--color-ink);
+}
+
+.field::placeholder {
+  color: var(--color-mute);
+}
+
+.field:focus {
+  border-color: var(--color-action);
+  outline: 1px solid var(--color-action);
+}
+
+.btn-submit {
+  height: 34px;
+  border: 1px solid var(--color-submit-hover);
+  border-radius: 3px;
+  background: var(--color-submit);
+  padding-inline: 14px;
+  color: #fff;
+  font-weight: 600;
+}
+
+.btn-submit:hover:not(:disabled) {
+  background: var(--color-submit-hover);
+}
+
+.btn-quiet {
+  height: 34px;
+  border: 1px solid var(--color-edge);
+  border-radius: 3px;
+  padding-inline: 14px;
+  color: var(--color-ink);
+  font-weight: 600;
+}
+
+.btn-quiet:hover:not(:disabled) {
+  background: var(--color-raised);
+}
+
+.btn-submit:disabled,
+.btn-quiet:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+.data-table th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-panel);
+  padding: 4px 8px 6px;
+  color: var(--color-mute);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: right;
+}
+
+.data-table td {
+  border-top: 1px solid color-mix(in srgb, var(--color-line) 60%, transparent);
+  padding: 5px 8px;
+  text-align: right;
+}
+
+.data-table :is(th, td):first-child {
+  padding-left: 14px;
+  text-align: left;
+}
+
+.data-table :is(th, td):last-child {
+  padding-right: 14px;
+}
+
+/* Price flash: a keyed overlay, so every tick mounts a new one and replays it. */
+.flash {
+  position: absolute;
+  inset: -1px -5px;
+  border-radius: 2px;
+  opacity: 0;
+  pointer-events: none;
+  animation: flash-fade 500ms ease-out;
+}
+
+.flash-up { background: var(--color-up); }
+.flash-down { background: var(--color-down); }
+
+@keyframes flash-fade {
+  from { opacity: 0.42; }
+  to { opacity: 0; }
+}
+
+.thinking-bar {
+  animation: thinking 1s ease-in-out infinite alternate;
+}
+
+@keyframes thinking {
+  from { transform: scaleY(0.3); }
+  to { transform: scaleY(1); }
+}
+
+dialog::backdrop {
+  background: rgb(5 8 12 / 0.7);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .flash,
+  .thinking-bar {
+    animation: none;
+  }
+}

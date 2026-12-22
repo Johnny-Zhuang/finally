@@ -5,6 +5,7 @@ from unittest.mock import MagicMock, patch
 import pytest
 
 from app.market.cache import PriceCache
+from app.market.interface import UnknownTickerError
 from app.market.massive_client import MassiveDataSource
 
 
@@ -269,3 +270,53 @@ class TestMassiveValidation:
             assert await source.is_known_ticker("aapl")
         with patch.object(source, "_fetch_single", side_effect=Exception("nope")):
             assert not await source.is_known_ticker("XYZQ")
+
+
+async def test_ticker_removed_during_a_poll_does_not_return_to_the_cache():
+    cache = PriceCache()
+    source = MassiveDataSource(api_key="test-key", price_cache=cache)
+    source._client = MagicMock()
+    source._tickers = ["AAPL"]
+    with patch.object(
+        source,
+        "_fetch_snapshots",
+        return_value=[_make_snapshot("AAPL", 190.0, 1), _make_snapshot("GONE", 5.0, 1)],
+    ):
+        await source._poll_once()
+    assert set(cache.get_all()) == {"AAPL"}
+
+
+@pytest.mark.parametrize("bad", [float("nan"), float("inf")])
+class TestNonFiniteValues:
+    """NaN passes a plain `price <= 0` check, so it must be rejected explicitly."""
+
+    @staticmethod
+    def _source(snapshot):
+        source = MassiveDataSource(api_key="test-key", price_cache=PriceCache())
+        source._client = MagicMock()
+        source._client.get_snapshot_ticker.return_value = snapshot
+        source._client.get_snapshot_all.return_value = [snapshot]
+        return source
+
+    async def test_add_rejects_price(self, bad):
+        source = self._source(_make_snapshot("AAPL", bad, 1000))
+        with pytest.raises(UnknownTickerError):
+            await source.add_ticker("AAPL")
+        assert source.get_tickers() == []
+        assert source._cache.get("AAPL") is None
+
+    async def test_poll_keeps_last_valid_price(self, bad):
+        source = self._source(_make_snapshot("AAPL", bad, 1000))
+        source._tickers = ["AAPL"]
+        source._cache.update("AAPL", 190.0)
+        await source._poll_once()
+        assert source._cache.get_price("AAPL") == 190.0
+
+    async def test_previous_close_is_treated_as_missing(self, bad):
+        snapshot = _make_snapshot("AAPL", 190.0, 1000)
+        snapshot.prev_day.close = bad
+        source = self._source(snapshot)
+        await source.add_ticker("AAPL")
+        assert source._cache.get("AAPL").open_price == 190.0
+        await source._poll_once()
+        assert source._cache.get("AAPL").open_price == 190.0

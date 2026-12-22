@@ -1,55 +1,43 @@
 # FinAlly Backend
 
-FastAPI backend for the FinAlly AI Trading Workstation.
+FastAPI backend for the FinAlly AI Trading Workstation: REST API, SSE price stream, AI chat, SQLite storage and the
+static frontend, all on one port.
 
 ## Structure
 
-- `app/` - Application code
-  - `market/` - Market data subsystem
-    - `models.py` - PriceUpdate dataclass
-    - `cache.py` - Thread-safe price cache
-    - `interface.py` - MarketDataSource abstract interface
-    - `simulator.py` - GBM-based market simulator
-    - `massive_client.py` - Massive/Polygon.io API client
-    - `factory.py` - Data source factory
-    - `stream.py` - SSE streaming endpoint
-    - `seed_prices.py` - Default ticker prices and parameters
+- `app/main.py` - Application: startup/shutdown, route registration, error handling, snapshot task
+- `app/api.py` - Portfolio, watchlist and health endpoints
+- `app/services.py` - `TradingService`: trade rules, valuation, watchlist, tracked tickers
+- `app/market/` - Market data: simulator, Massive client, price cache, SSE stream
+- `app/llm/` - AI chat endpoint and action execution
+- `db/` - SQLite schema, seed data and `Database` class
+- `tests/` - Mirrors the above
 
-- `tests/` - Unit and integration tests
-  - `market/` - Market data tests
-
-## Running Tests
+## Run
 
 ```bash
-# Install dependencies
-uv sync --dev
-
-# Run all tests
-uv run pytest
-
-# Run with coverage
-uv run pytest --cov=app --cov-report=html
-
-# Run specific test file
-uv run pytest tests/market/test_simulator.py
-
-# Run with verbose output
-uv run pytest -v
+uv sync --extra dev
+DB_PATH=/tmp/finally-dev.db uv run uvicorn app.main:app --port 8001 --timeout-graceful-shutdown 2
 ```
+
+Keep `--timeout-graceful-shutdown`: without it an open price stream blocks shutdown forever.
 
 ## Environment Variables
 
-- `MASSIVE_API_KEY` - Optional. If set, use real market data from Massive API. If not set, use the built-in simulator.
+Read from the environment, then from `.env` in the project root.
 
-## Development
+| Variable | Default | Meaning |
+|---|---|---|
+| `OPENROUTER_API_KEY` | - | Needed for AI chat only |
+| `MASSIVE_API_KEY` | - | Real market data; the simulator is used if empty |
+| `LLM_MOCK` | `false` | `true` = deterministic chat replies |
+| `DB_PATH` | `<project root>/db/finally.db` | SQLite file |
+| `STATIC_DIR` | `<backend>/static` | Next.js export, served at `/` if the directory exists |
+
+## Test and Lint
 
 ```bash
-# Install dependencies
-uv sync --dev
-
-# Run linter
-uv run ruff check .
-
-# Format code
-uv run ruff format .
+uv run --extra dev pytest
+uv run --extra dev pytest --cov
+uv run --extra dev ruff check app db tests
 ```

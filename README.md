@@ -2,62 +2,64 @@
 
 An AI-powered trading terminal: live streaming prices, a simulated $10k portfolio, and an LLM chat assistant that can analyze your holdings and place trades for you. Built entirely by coding agents as the capstone of an agentic AI coding course.
 
-## Features
-
-- Live prices over SSE, with green/red flash animations and sparklines
-- Market orders with instant fills, fractional shares, no fees
-- Portfolio heatmap, 24h P&L chart, positions table and trade history
-- AI chat (LiteLLM → OpenRouter, Cerebras inference) that runs trades and edits the watchlist
-- Dark, data-dense terminal look
-
-## Stack
-
-One Docker container on port 8000:
-
-- **Frontend**: Next.js + TypeScript + Tailwind (static export)
-- **Backend**: FastAPI (Python, managed with `uv`)
-- **Database**: SQLite at `db/finally.db`, created and seeded on startup
-- **Market data**: built-in GBM simulator by default, or the Massive (Polygon.io) API
+Everything runs in one Docker container on port 8000: a Next.js static export served by a FastAPI backend, with SQLite for storage. The full specification is in [`planning/PLAN.md`](planning/PLAN.md).
 
 ## Quick Start
 
-```bash
-cp .env.example .env          # add OPENROUTER_API_KEY for chat
-./scripts/start_mac.sh        # or scripts/start_windows.ps1
-# open http://localhost:8000
-```
-
-Or run it by hand:
+You need Docker.
 
 ```bash
-docker build -t finally .
-docker run -v finally-data:/app/db -p 8000:8000 --env-file .env finally
+cp .env.example .env          # optional: add OPENROUTER_API_KEY to enable the AI chat
+./scripts/start_mac.sh        # macOS/Linux
 ```
 
-## Environment Variables
+On Windows, run `powershell -ExecutionPolicy Bypass -File scripts\start_windows.ps1`.
 
-| Variable | Required | Purpose |
+The script builds the image on first use, waits until the app is healthy, and opens http://localhost:8000.
+
+| | macOS/Linux | Windows |
 |---|---|---|
-| `OPENROUTER_API_KEY` | For chat | Enables the AI assistant; the rest of the app works without it |
-| `MASSIVE_API_KEY` | No | Real market data; leave empty to use the simulator |
-| `LLM_MOCK` | No | `true` returns deterministic mock chat replies (for tests) |
+| Rebuild after code changes | `./scripts/start_mac.sh --build` | `scripts\start_windows.ps1 -Build` |
+| Start without opening the browser | `./scripts/start_mac.sh --no-open` | `scripts\start_windows.ps1 -NoOpen` |
+| Stop (keeps your data) | `./scripts/stop_mac.sh` | `scripts\stop_windows.ps1` |
 
-## Project Layout
+`docker compose up --build` works too. Your portfolio lives in the `finally-data` Docker volume; use the Reset button in the app to start over.
 
+The app has no login, so it is only reachable from this computer. To expose it to your network on purpose, change `127.0.0.1:8000:8000` to `8000:8000` in `docker-compose.yml` and start it with `docker compose up --build`; anyone who can reach it can then trade and use your OpenRouter key.
+
+## Configuration
+
+Set these in `.env`, without quotes. To apply changes, stop and start the app.
+
+| Variable | Purpose |
+|---|---|
+| `OPENROUTER_API_KEY` | Enables the AI chat; the rest of the app works without it |
+| `MASSIVE_API_KEY` | Real market data from Massive (Polygon.io); leave empty for the built-in simulator |
+| `LLM_MOCK` | `true` returns deterministic mock chat replies, for testing |
+
+## Development
+
+Needs [uv](https://docs.astral.sh/uv/) and Node 20+.
+
+```bash
+cd backend
+uv sync --extra dev
+uv run uvicorn app.main:app --reload --port 8001
 ```
-backend/    FastAPI app, market data, database, LLM integration
-frontend/   Next.js app
-planning/   Specification (PLAN.md) and agent docs
-test/       Playwright end-to-end tests
-scripts/    Start/stop scripts
-db/         SQLite volume mount (runtime)
+
+```bash
+cd frontend
+npm install
+npm run dev
 ```
 
-## Status
+## Tests
 
-The market data component is done (see `planning/MARKET_DATA_SUMMARY.md`). The rest of the platform is being built to the spec in [`planning/PLAN.md`](planning/PLAN.md).
-
-Backend tests: `cd backend && uv sync --dev && uv run pytest`
+```bash
+(cd backend && uv run --extra dev pytest)
+(cd frontend && npm ci && npm test)
+./test/run.sh                 # Playwright end-to-end tests, in Docker
+```
 
 ## License
 

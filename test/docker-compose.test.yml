@@ -1,0 +1,36 @@
+name: finally-e2e
+
+services:
+  # Not called "app" or "web": Chromium forces HTTPS for those hostnames (HSTS preload list).
+  finally:
+    build:
+      context: ..
+    environment:
+      LLM_MOCK: "true"
+      # Explicitly empty, so the simulator is used and no real LLM call is possible.
+      MASSIVE_API_KEY: ""
+      OPENROUTER_API_KEY: ""
+    # Throwaway database: gone when the container stops.
+    tmpfs:
+      - /app/db
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health', timeout=2)"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  playwright:
+    # Must match the @playwright/test version in package.json.
+    image: mcr.microsoft.com/playwright:v1.66.1-noble
+    depends_on:
+      finally:
+        condition: service_healthy
+    environment:
+      BASE_URL: http://finally:8000
+    working_dir: /e2e
+    volumes:
+      - .:/e2e
+      - /e2e/node_modules
+    ipc: host
+    init: true
+    command: sh -c "npm ci --no-audit --no-fund && npx playwright test"

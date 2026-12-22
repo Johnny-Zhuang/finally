@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 
 from massive import RESTClient
 from massive.rest.models import SnapshotMarketType
@@ -113,6 +114,8 @@ class MassiveDataSource(MarketDataSource):
             processed = 0
             for snap in snapshots:
                 try:
+                    if snap.ticker not in self._tickers:
+                        continue  # Removed while the request was in flight
                     if self._write_snapshot(snap):
                         processed += 1
                 except (AttributeError, TypeError) as e:
@@ -140,14 +143,14 @@ class MassiveDataSource(MarketDataSource):
     def _write_snapshot(self, snap) -> bool:
         """Write a snapshot into the cache. Returns False if it has no valid price."""
         price = snap.last_trade.price
-        if not isinstance(price, (int, float)) or price <= 0:
+        if not _is_valid_price(price):
             return False
         # Massive timestamps are Unix milliseconds → convert to seconds
         timestamp = snap.last_trade.timestamp / 1000.0
         open_price = None
         prev_day = getattr(snap, "prev_day", None)
         prev_close = getattr(prev_day, "close", None)
-        if isinstance(prev_close, (int, float)) and prev_close > 0:
+        if _is_valid_price(prev_close):
             open_price = prev_close
         self._cache.update(
             ticker=snap.ticker, price=price, timestamp=timestamp, open_price=open_price
@@ -164,3 +167,7 @@ class MassiveDataSource(MarketDataSource):
             market_type=SnapshotMarketType.STOCKS,
             tickers=self._tickers,
         )
+
+
+def _is_valid_price(value) -> bool:
+    return isinstance(value, (int, float)) and math.isfinite(value) and value > 0

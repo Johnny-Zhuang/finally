@@ -7,6 +7,19 @@ cd backend
 uv sync --extra dev   # Install all dependencies including test/lint tools
 ```
 
+Run it with `DB_PATH=/tmp/finally-dev.db uv run uvicorn app.main:app --port 8001 --timeout-graceful-shutdown 2`
+(without the timeout an open SSE stream blocks shutdown).
+
+## Application
+
+- `app/main.py` — `create_app()` and `app`. The **lifespan** loads `.env`, builds `Database`, `PriceCache`, data source and
+  `TradingService`, and registers all routes, so importing the module has no side effects. The static mount comes last.
+- `app/services.py` — `TradingService` holds every trade, valuation and watchlist rule; manual and AI actions both use it.
+  Mutations share one `asyncio.Lock`. It keeps tracked tickers equal to watchlist ∪ positions.
+- `app/api.py` — thin REST handlers. Raise `AppError(message, status_code)`; `main.py` turns it into `{"error": ...}`.
+- `app/llm/` — `create_chat_router(db, trading)`. `db/` — `Database`, storage only.
+- Tests that start the app must use the `environment` fixture pattern in `tests/test_api.py` (temp `DB_PATH`, no `.env`).
+
 ## Market Data API
 
 The market data subsystem lives in `app/market/`. Use these imports:
@@ -48,8 +61,8 @@ Default tickers: AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX. Seed p
 
 ```bash
 uv run --extra dev pytest -v              # All tests
-uv run --extra dev pytest --cov=app       # With coverage
-uv run --extra dev ruff check app/ tests/ # Lint
+uv run --extra dev pytest --cov           # With coverage
+uv run --extra dev ruff check app db tests # Lint
 ```
 
 ## Demo
